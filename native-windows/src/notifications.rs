@@ -4,10 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::{CodexUsageSnapshot, SnapshotStatus};
 
-pub const TEST_MESSAGE: &str = "🧪 Codex Gauge｜通知测试\n\n\
-    ✅ Synology Chat 连接正常\n\
-    🔔 5h / 7d 恢复时分别通知\n\n\
-    ℹ️ 仅测试发送，额度监测状态未改变";
+pub const TEST_MESSAGE: &str = "🧪 Codex 通知测试成功";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -47,8 +44,8 @@ impl QuotaPeriod {
 
     fn title(self) -> &'static str {
         match self {
-            Self::FiveHour => "⏱️ 5h · 5 小时额度",
-            Self::SevenDay => "📅 7d · 7 天额度",
+            Self::FiveHour => "⏱️ 5h",
+            Self::SevenDay => "📅 7d",
         }
     }
 }
@@ -61,11 +58,7 @@ pub struct Recovery {
 impl Recovery {
     pub fn text(&self) -> String {
         format!(
-            "✅ Codex Gauge｜额度已恢复\n\n\
-             {}\n\
-             📊 当前剩余：{:.1}%\n\n\
-             🔔 已回升至通知阈值以上\n\
-             5h / 7d 独立监测，分别通知",
+            "✅ Codex 额度恢复\n{} · 剩余 {:.1}%",
             self.period.title(),
             self.remaining
         )
@@ -247,8 +240,8 @@ mod tests {
         let events = state.observe(&snapshot(Some(90.0), Some(1.0)), &config);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].period, QuotaPeriod::FiveHour);
-        assert!(events[0].text().contains("⏱️ 5h · 5 小时额度"));
-        assert!(events[0].text().contains("📊 当前剩余：90.0%"));
+        assert!(events[0].text().contains("⏱️ 5h"));
+        assert!(events[0].text().contains("剩余 90.0%"));
         state.acknowledge(QuotaPeriod::FiveHour);
         assert!(state
             .observe(&snapshot(Some(90.0), Some(1.0)), &config)
@@ -256,7 +249,7 @@ mod tests {
         let events = state.observe(&snapshot(Some(90.0), Some(80.0)), &config);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].period, QuotaPeriod::SevenDay);
-        assert!(events[0].text().contains("📅 7d · 7 天额度"));
+        assert!(events[0].text().contains("📅 7d"));
         state.acknowledge(QuotaPeriod::SevenDay);
         assert!(state
             .observe(&snapshot(Some(90.0), Some(80.0)), &config)

@@ -16,8 +16,8 @@ public enum QuotaPeriod: String, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .fiveHour: "⏱️ 5h · 5 小时额度"
-        case .sevenDay: "📅 7d · 7 天额度"
+        case .fiveHour: "⏱️ 5h"
+        case .sevenDay: "📅 7d"
         }
     }
 }
@@ -28,13 +28,8 @@ public struct QuotaRecovery: Equatable, Sendable {
 
     public var text: String {
         """
-        ✅ Codex Gauge｜额度已恢复
-
-        \(period.title)
-        📊 当前剩余：\(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), remaining))%
-
-        🔔 已回升至通知阈值以上
-        5h / 7d 独立监测，分别通知
+        ✅ Codex 额度恢复
+        \(period.title) · 剩余 \(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), remaining))%
         """
     }
 }
