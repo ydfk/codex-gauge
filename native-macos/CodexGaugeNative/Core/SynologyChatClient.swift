@@ -16,12 +16,12 @@ public enum ChatNotificationError: Error, LocalizedError {
 
 public enum SynologyChatClient {
     public static let testMessage = """
-    *Codex Gauge · 通知测试*
+    🧪 Codex Gauge｜通知测试
 
-    *Synology Chat 连接正常*
-    这是一条测试消息，额度监测状态未改变。
+    ✅ Synology Chat 连接正常
+    🔔 5h / 7d 恢复时分别通知
 
-    > 5h 与 7d 的额度恢复会分别通知。
+    ℹ️ 仅测试发送，额度监测状态未改变
     """
 
     public static func request(config: QuotaNotificationConfig, text: String) throws -> URLRequest {

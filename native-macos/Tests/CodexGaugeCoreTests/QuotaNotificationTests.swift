@@ -42,13 +42,13 @@ func independentNotificationWindows() {
     #expect(state.observe(notificationSnapshot(five: 3, seven: 2), config: config).isEmpty)
     let five = state.observe(notificationSnapshot(five: 90, seven: 2), config: config)
     #expect(five.map(\.period) == [.fiveHour])
-    #expect(five.first?.text.contains("*5h｜5 小时额度*") == true)
-    #expect(five.first?.text.contains("*90.0%*") == true)
+    #expect(five.first?.text.contains("⏱️ 5h · 5 小时额度") == true)
+    #expect(five.first?.text.contains("📊 当前剩余：90.0%") == true)
     state.acknowledge(.fiveHour)
     #expect(state.observe(notificationSnapshot(five: 90, seven: 2), config: config).isEmpty)
     let seven = state.observe(notificationSnapshot(five: 90, seven: 80), config: config)
     #expect(seven.map(\.period) == [.sevenDay])
-    #expect(seven.first?.text.contains("*7d｜7 天额度*") == true)
+    #expect(seven.first?.text.contains("📅 7d · 7 天额度") == true)
     state.acknowledge(.sevenDay)
     #expect(state.observe(notificationSnapshot(five: 90, seven: 80), config: config).isEmpty)
 }
@@ -102,13 +102,13 @@ func chatBotRequestEncoding() throws {
     var config = enabledNotifications()
     config.botURL = "http://127.0.0.1:20080/webapi/entry.cgi?api=SYNO.Chat.External&method=chatbot&version=2&token=%22a%2Bb%26c%22"
     config.userID = "5"
-    let request = try SynologyChatClient.request(config: config, text: "5h 恢复 & + 100%")
+    let request = try SynologyChatClient.request(config: config, text: "✅ 5h 恢复 & + 100%")
     #expect(request.httpMethod == "POST")
     #expect(request.url?.absoluteString == config.botURL)
     let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
     let payload = try #require(String(body.dropFirst("payload=".count)).removingPercentEncoding)
     let json = try #require(JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any])
-    #expect(json["text"] as? String == "5h 恢复 & + 100%")
+    #expect(json["text"] as? String == "✅ 5h 恢复 & + 100%")
     #expect(json["user_ids"] as? [Int] == [5])
     config.userID = "username"
     #expect(throws: ChatNotificationError.self) { try SynologyChatClient.request(config: config, text: "test") }
