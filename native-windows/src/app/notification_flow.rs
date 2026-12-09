@@ -58,10 +58,7 @@ pub(super) fn test_notification(bridge: UiBridge, backend: Backend) {
     }
     bridge.set_notification_message("正在发送测试通知…");
     thread::spawn(move || {
-        let message = match notifications::send(
-            &settings,
-            "Codex Gauge：测试通知发送成功，5h 和 7d 额度恢复时会分别通知。",
-        ) {
+        let message = match notifications::send(&settings, notifications::TEST_MESSAGE) {
             Ok(()) => "测试通知已发送",
             Err(error) => error,
         };

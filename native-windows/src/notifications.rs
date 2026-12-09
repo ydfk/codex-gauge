@@ -4,6 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::{CodexUsageSnapshot, SnapshotStatus};
 
+pub const TEST_MESSAGE: &str = "*Codex Gauge · 通知测试*\n\n\
+    *Synology Chat 连接正常*\n\
+    这是一条测试消息，额度监测状态未改变。\n\n\
+    > 5h 与 7d 的额度恢复会分别通知。";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct NotificationConfig {
@@ -39,6 +44,13 @@ impl QuotaPeriod {
             Self::SevenDay => "7d",
         }
     }
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::FiveHour => "5h｜5 小时额度",
+            Self::SevenDay => "7d｜7 天额度",
+        }
+    }
 }
 
 pub struct Recovery {
@@ -49,8 +61,12 @@ pub struct Recovery {
 impl Recovery {
     pub fn text(&self) -> String {
         format!(
-            "Codex Gauge：{} 额度已恢复，当前剩余 {:.1}%。",
-            self.period.label(),
+            "*Codex Gauge · 额度已恢复*\n\n\
+             *{}*\n\
+             当前剩余：*{:.1}%*\n\n\
+             > 已回升至你设置的通知阈值以上。\n\
+             > 5h 与 7d 分别监测、独立通知。",
+            self.period.title(),
             self.remaining
         )
     }
@@ -231,7 +247,8 @@ mod tests {
         let events = state.observe(&snapshot(Some(90.0), Some(1.0)), &config);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].period, QuotaPeriod::FiveHour);
-        assert!(events[0].text().contains("5h"));
+        assert!(events[0].text().contains("*5h｜5 小时额度*"));
+        assert!(events[0].text().contains("*90.0%*"));
         state.acknowledge(QuotaPeriod::FiveHour);
         assert!(state
             .observe(&snapshot(Some(90.0), Some(1.0)), &config)
@@ -239,6 +256,7 @@ mod tests {
         let events = state.observe(&snapshot(Some(90.0), Some(80.0)), &config);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].period, QuotaPeriod::SevenDay);
+        assert!(events[0].text().contains("*7d｜7 天额度*"));
         state.acknowledge(QuotaPeriod::SevenDay);
         assert!(state
             .observe(&snapshot(Some(90.0), Some(80.0)), &config)

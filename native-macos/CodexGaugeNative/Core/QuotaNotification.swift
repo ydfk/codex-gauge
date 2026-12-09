@@ -13,6 +13,13 @@ public struct QuotaNotificationConfig: Codable, Equatable, Sendable {
 public enum QuotaPeriod: String, Codable, Sendable {
     case fiveHour = "5h"
     case sevenDay = "7d"
+
+    var title: String {
+        switch self {
+        case .fiveHour: "5h｜5 小时额度"
+        case .sevenDay: "7d｜7 天额度"
+        }
+    }
 }
 
 public struct QuotaRecovery: Equatable, Sendable {
@@ -20,7 +27,15 @@ public struct QuotaRecovery: Equatable, Sendable {
     public let remaining: Double
 
     public var text: String {
-        "Codex Gauge：\(period.rawValue) 额度已恢复，当前剩余 \(String(format: "%.1f", remaining))%。"
+        """
+        *Codex Gauge · 额度已恢复*
+
+        *\(period.title)*
+        当前剩余：*\(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), remaining))%*
+
+        > 已回升至你设置的通知阈值以上。
+        > 5h 与 7d 分别监测、独立通知。
+        """
     }
 }
 

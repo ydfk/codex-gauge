@@ -600,7 +600,7 @@ export component PanelWindow inherits Window {
                 FieldLabel { x: 12px; y: 132px; text: "ChatBot 完整地址（含 Token）"; }
                 LineEdit {
                     x: 12px; y: 151px; width: parent.width - 24px; height: 32px;
-                    text <=> root.notification-bot-url; input-type: password;
+                    text <=> root.notification-bot-url;
                     accepted => { root.settings-changed(); }
                 }
                 FieldLabel { x: 12px; y: 197px; text: "接收用户 ID（数字，例如 5）"; }

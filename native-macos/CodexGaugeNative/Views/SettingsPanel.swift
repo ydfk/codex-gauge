@@ -84,7 +84,7 @@ struct SettingsPanel: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("ChatBot 完整地址（含 Token）").font(.caption).foregroundStyle(.secondary)
-                        SecureField("http(s)://…/webapi/entry.cgi?…", text: model.binding(for: \.quotaNotification.botURL))
+                        TextField("http(s)://…/webapi/entry.cgi?…", text: model.binding(for: \.quotaNotification.botURL))
                             .textFieldStyle(.roundedBorder)
                         Text("接收用户 ID（数字）").font(.caption).foregroundStyle(.secondary)
                         TextField("例如 5", text: model.binding(for: \.quotaNotification.userID))

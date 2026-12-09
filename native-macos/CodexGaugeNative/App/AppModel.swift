@@ -107,7 +107,7 @@ final class AppModel: ObservableObject {
         let settings = config.quotaNotification
         do {
             try await SynologyChatClient.send(
-                config: settings, text: "Codex Gauge：测试通知发送成功，5h 和 7d 额度恢复时会分别通知。"
+                config: settings, text: SynologyChatClient.testMessage
             )
             if settings == config.quotaNotification { notificationMessage = "测试通知已发送" }
         } catch {
