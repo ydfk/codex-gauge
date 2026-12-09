@@ -235,6 +235,13 @@ export component PanelWindow inherits Window {
     in-out property <string> provider: "app-server";
     in-out property <bool> update-on-start;
     in-out property <string> update-endpoint;
+    in-out property <bool> notification-enabled: false;
+    in-out property <string> notification-bot-url;
+    in-out property <string> notification-user-id;
+    in-out property <string> notification-five-threshold: "3";
+    in-out property <string> notification-seven-threshold: "3";
+    in property <string> notification-status-text;
+    in property <bool> notification-testing: false;
     in property <string> version-text;
     in property <string> update-status-text: "尚未检查更新";
     in property <string> update-action-label: "安装更新";
@@ -244,6 +251,7 @@ export component PanelWindow inherits Window {
     callback refresh;
     callback open-login;
     callback settings-changed;
+    callback test-notification;
     callback check-update;
     callback install-update;
     callback quit-app;
@@ -479,12 +487,12 @@ export component PanelWindow inherits Window {
         width: parent.width;
         height: parent.height - 76px;
         viewport-width: self.width;
-        viewport-height: 822px;
+        viewport-height: 1242px;
         horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
 
         Rectangle {
             width: 376px;
-            height: 822px;
+            height: 1242px;
             background: transparent;
 
             SectionTitle { x: 16px; y: 12px; text: "顶部状态条"; }
@@ -562,9 +570,66 @@ export component PanelWindow inherits Window {
                 GlassSlider { x: 112px; y: 151px; width: parent.width - 124px; minimum: 68; maximum: 100; value <=> root.panel-opacity; changed(value) => { root.panel-opacity = value; root.settings-changed(); } }
             }
 
-            SectionTitle { x: 16px; y: 620px; text: "更新"; }
+            SectionTitle { x: 16px; y: 620px; text: "额度恢复通知 · SYNOLOGY CHAT"; }
             Rectangle {
-                x: 14px; y: 642px; width: parent.width - 28px; height: 164px;
+                x: 14px; y: 642px; width: parent.width - 28px; height: 386px;
+                border-radius: 14px; border-width: 1px; border-color: #ffffff16; background: #ffffff06;
+                ToggleRow {
+                    x: 12px; y: 2px; width: parent.width - 24px; label: "启用恢复通知";
+                    checked <=> root.notification-enabled;
+                    changed(value) => { root.notification-enabled = value; root.settings-changed(); }
+                }
+                Text {
+                    x: 12px; y: 44px; width: parent.width - 24px; height: 38px;
+                    text: "剩余 ≤ 阈值后等待，回升至阈值以上通知一次。\n5h 与 7d 分别记录，应用需保持运行。";
+                    font-family: "Microsoft YaHei UI"; font-size: 11px; color: #aeb8c1;
+                    wrap: word-wrap;
+                }
+                FieldLabel { x: 12px; y: 94px; text: "5h 阈值 %"; }
+                LineEdit {
+                    x: 88px; y: 86px; width: 62px; height: 32px;
+                    text <=> root.notification-five-threshold; input-type: number;
+                    accepted => { root.settings-changed(); }
+                }
+                FieldLabel { x: 174px; y: 94px; text: "7d 阈值 %"; }
+                LineEdit {
+                    x: 250px; y: 86px; width: 62px; height: 32px;
+                    text <=> root.notification-seven-threshold; input-type: number;
+                    accepted => { root.settings-changed(); }
+                }
+                FieldLabel { x: 12px; y: 132px; text: "ChatBot 完整地址（含 Token）"; }
+                LineEdit {
+                    x: 12px; y: 151px; width: parent.width - 24px; height: 32px;
+                    text <=> root.notification-bot-url; input-type: password;
+                    accepted => { root.settings-changed(); }
+                }
+                FieldLabel { x: 12px; y: 197px; text: "接收用户 ID（数字，例如 5）"; }
+                LineEdit {
+                    x: 12px; y: 216px; width: parent.width - 24px; height: 32px;
+                    text <=> root.notification-user-id; input-type: number;
+                    accepted => { root.settings-changed(); }
+                }
+                Text {
+                    x: 12px; y: 258px; width: parent.width - 24px; height: 22px;
+                    text: "地址及 Token 保存在本机配置中。阈值范围 0–99%。";
+                    font-family: "Microsoft YaHei UI"; font-size: 10px; color: #aeb8c1;
+                }
+                ActionButton {
+                    x: 12px; y: 288px; width: parent.width - 24px;
+                    label: root.notification-testing ? "发送中…" : "保存并测试通知";
+                    clicked => { if !root.notification-testing { root.test-notification(); } }
+                }
+                Text {
+                    x: 12px; y: 326px; width: parent.width - 24px; height: 48px;
+                    text: root.notification-status-text;
+                    font-family: "Microsoft YaHei UI"; font-size: 11px; color: #aeb8c1;
+                    wrap: word-wrap;
+                }
+            }
+
+            SectionTitle { x: 16px; y: 1040px; text: "更新"; }
+            Rectangle {
+                x: 14px; y: 1062px; width: parent.width - 28px; height: 164px;
                 border-radius: 14px; border-width: 1px; border-color: #ffffff16; background: #ffffff06;
 
                 ToggleRow { x: 12px; y: 2px; width: parent.width - 24px; label: "启动时检查更新"; checked <=> root.update-on-start; changed(value) => { root.update-on-start = value; root.settings-changed(); } }

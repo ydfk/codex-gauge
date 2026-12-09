@@ -15,6 +15,8 @@ pub struct StateDocument {
     pub last_snapshot: Option<CodexUsageSnapshot>,
     pub consecutive_failures: u32,
     pub last_success_at: Option<i64>,
+    #[serde(default)]
+    pub quota_notification: crate::notifications::NotificationState,
 }
 
 #[derive(Debug, Clone)]
@@ -56,6 +58,10 @@ impl AppStorage {
         write_json(&self.root.join("state.json"), state);
     }
 
+    pub fn save_state_checked(&self, state: &StateDocument) -> std::io::Result<()> {
+        try_write_json(&self.root.join("state.json"), state)
+    }
+
     pub fn record_update_event(&self, method: &str, outcome: &str, category: &str) {
         let path = self.root.join("update.log");
         if fs::metadata(&path).is_ok_and(|metadata| metadata.len() > 256 * 1024) {
@@ -75,19 +81,21 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
 }
 
 fn write_json<T: Serialize>(path: &Path, value: &T) {
-    let Ok(content) = serde_json::to_string_pretty(value) else {
-        return;
-    };
+    let _ = try_write_json(path, value);
+}
+
+fn try_write_json<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
+    let content = serde_json::to_string_pretty(value).map_err(std::io::Error::other)?;
     let temp = path.with_extension("tmp");
-    if fs::write(&temp, content).is_ok() {
-        if path.exists() {
-            let _ = fs::remove_file(path);
-        }
-        if fs::rename(&temp, path).is_err() {
-            let _ = fs::copy(&temp, path);
-            let _ = fs::remove_file(temp);
-        }
+    fs::write(&temp, content)?;
+    if path.exists() {
+        fs::remove_file(path)?;
     }
+    if fs::rename(&temp, path).is_err() {
+        fs::copy(&temp, path)?;
+        fs::remove_file(temp)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -116,6 +124,16 @@ mod tests {
         let loaded = storage.load_config();
         assert!(loaded.top_lock_position);
         assert_eq!(loaded.windows.top_x, Some(320));
+    }
+
+    #[test]
+    fn notification_state_reports_write_failure() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let storage = AppStorage::with_root(temp.path().to_path_buf());
+        fs::create_dir(temp.path().join("state.json")).unwrap();
+        assert!(storage
+            .save_state_checked(&StateDocument::default())
+            .is_err());
     }
 
     #[test]

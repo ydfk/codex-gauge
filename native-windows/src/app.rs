@@ -11,6 +11,7 @@ use std::{
 use slint::{ComponentHandle, Timer, TimerMode};
 
 mod callbacks;
+mod notification_flow;
 mod ui_bridge;
 mod update_flow;
 
@@ -127,9 +128,11 @@ fn request_refresh(bridge: UiBridge, backend: Backend) {
     thread::spawn(move || {
         let config = lock(&backend.config).clone();
         let current = codex::refresh_snapshot(&config);
-        let display = merge_with_last_success(current, &backend);
+        let display = merge_with_last_success(current.clone(), &backend);
+        let ui = bridge.clone();
+        let _ = slint::invoke_from_event_loop(move || ui.apply_snapshot(&display));
+        notification_flow::notify_recovery(&current, &bridge, &backend);
         backend.refreshing.store(false, Ordering::Release);
-        let _ = slint::invoke_from_event_loop(move || bridge.apply_snapshot(&display));
     });
 }
 
@@ -247,7 +250,34 @@ fn save_settings(window: &PanelWindow, bridge: &UiBridge, backend: &Backend) {
     };
     config.update.check_on_startup = window.get_update_on_start();
     config.update.endpoint = window.get_update_endpoint().trim().to_string();
+    let previous_notification = config.quota_notification.clone();
+    config.quota_notification.enabled = window.get_notification_enabled();
+    config.quota_notification.bot_url = window.get_notification_bot_url().trim().to_string();
+    config.quota_notification.user_id = window.get_notification_user_id().trim().to_string();
+    config.quota_notification.five_hour_threshold = window
+        .get_notification_five_threshold()
+        .trim()
+        .parse::<i32>()
+        .unwrap_or(i32::from(config.quota_notification.five_hour_threshold))
+        .clamp(0, 99) as u8;
+    config.quota_notification.seven_day_threshold = window
+        .get_notification_seven_threshold()
+        .trim()
+        .parse::<i32>()
+        .unwrap_or(i32::from(config.quota_notification.seven_day_threshold))
+        .clamp(0, 99) as u8;
     config.normalize();
+    if previous_notification != config.quota_notification {
+        let mut state = lock(&backend.state);
+        state
+            .quota_notification
+            .reconfigure(&previous_notification, &config.quota_notification);
+        if backend.storage.save_state_checked(&state).is_err() {
+            bridge.set_notification_message("通知状态保存失败，请检查配置目录写入权限");
+        } else {
+            bridge.set_notification_message("");
+        }
+    }
     let saved = config.clone();
     backend.storage.save_config(&saved);
     drop(config);

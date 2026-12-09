@@ -65,6 +65,51 @@ struct SettingsPanel: View {
                     }
                 }
 
+                settingsSection("额度恢复通知 · Synology Chat") {
+                    Toggle("启用恢复通知", isOn: model.binding(for: \.quotaNotification.enabled))
+
+                    Text("剩余 ≤ 阈值后开始等待，回升至阈值以上通知一次。5h 与 7d 分别记录，应用需保持运行。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Stepper(
+                        "5h 阈值：\(model.config.quotaNotification.fiveHourThreshold)%",
+                        value: model.binding(for: \.quotaNotification.fiveHourThreshold), in: 0...99
+                    )
+                    Stepper(
+                        "7d 阈值：\(model.config.quotaNotification.sevenDayThreshold)%",
+                        value: model.binding(for: \.quotaNotification.sevenDayThreshold), in: 0...99
+                    )
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("ChatBot 完整地址（含 Token）").font(.caption).foregroundStyle(.secondary)
+                        SecureField("http(s)://…/webapi/entry.cgi?…", text: model.binding(for: \.quotaNotification.botURL))
+                            .textFieldStyle(.roundedBorder)
+                        Text("接收用户 ID（数字）").font(.caption).foregroundStyle(.secondary)
+                        TextField("例如 5", text: model.binding(for: \.quotaNotification.userID))
+                            .textFieldStyle(.roundedBorder)
+                    }
+
+                    HStack {
+                        Text("地址及 Token 保存在本机配置中。")
+                            .font(.caption2).foregroundStyle(.secondary)
+                        Spacer()
+                        Button(model.isTestingNotification ? "发送中…" : "测试通知") {
+                            Task { await model.testNotification() }
+                        }
+                        .gaugeButtonStyle()
+                        .disabled(model.isTestingNotification)
+                    }
+                    if !model.notificationMessage.isEmpty {
+                        Text(model.notificationMessage)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
                 settingsSection("更新") {
                     Toggle(
                         "自动检查更新",

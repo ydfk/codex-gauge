@@ -64,6 +64,23 @@ impl UiBridge {
             );
             panel.set_update_on_start(config.update.check_on_startup);
             panel.set_update_endpoint(config.update.endpoint.clone().into());
+            panel.set_notification_enabled(config.quota_notification.enabled);
+            panel.set_notification_bot_url(config.quota_notification.bot_url.clone().into());
+            panel.set_notification_user_id(config.quota_notification.user_id.clone().into());
+            panel.set_notification_five_threshold(
+                config
+                    .quota_notification
+                    .five_hour_threshold
+                    .to_string()
+                    .into(),
+            );
+            panel.set_notification_seven_threshold(
+                config
+                    .quota_notification
+                    .seven_day_threshold
+                    .to_string()
+                    .into(),
+            );
             panel.set_version_text(format!("v{}", env!("CARGO_PKG_VERSION")).into());
         }
         if let Some(tray) = self.tray.upgrade() {
@@ -144,6 +161,12 @@ impl UiBridge {
             .filter(|value| value.window().is_visible())
         {
             windows::bring_to_front(panel.window());
+        }
+    }
+
+    pub(super) fn set_notification_message(&self, message: &str) {
+        if let Some(panel) = self.panel.upgrade() {
+            panel.set_notification_status_text(message.into());
         }
     }
 

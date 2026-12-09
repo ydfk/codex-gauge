@@ -21,6 +21,7 @@ pub struct AppConfig {
     pub codex_command: String,
     pub update: UpdateConfig,
     pub windows: WindowPositions,
+    pub quota_notification: crate::notifications::NotificationConfig,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
@@ -74,6 +75,7 @@ impl Default for AppConfig {
                     .to_string(),
             },
             windows: WindowPositions::default(),
+            quota_notification: Default::default(),
         }
     }
 }
@@ -81,6 +83,10 @@ impl Default for AppConfig {
 impl AppConfig {
     pub fn normalize(&mut self) {
         self.version = 3;
+        self.quota_notification.five_hour_threshold =
+            self.quota_notification.five_hour_threshold.min(99);
+        self.quota_notification.seven_day_threshold =
+            self.quota_notification.seven_day_threshold.min(99);
         if self.top_bar_display == TopBarDisplay::FiveHour {
             self.top_bar_display = TopBarDisplay::FiveAndSeven;
         }

@@ -196,6 +196,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var preferredProvider: PreferredProvider
     public var menuBarDisplay: MenuBarDisplay
     public var automaticallyChecksForUpdates: Bool
+    public var quotaNotification: QuotaNotificationConfig
 
     public init(
         refreshIntervalSeconds: Int = 60,
@@ -203,7 +204,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
         command: String = "codex",
         preferredProvider: PreferredProvider = .appServer,
         menuBarDisplay: MenuBarDisplay = .fiveAndSeven,
-        automaticallyChecksForUpdates: Bool = true
+        automaticallyChecksForUpdates: Bool = true,
+        quotaNotification: QuotaNotificationConfig = .init()
     ) {
         self.refreshIntervalSeconds = refreshIntervalSeconds
         self.startOnBoot = startOnBoot
@@ -211,5 +213,24 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.preferredProvider = preferredProvider
         self.menuBarDisplay = menuBarDisplay
         self.automaticallyChecksForUpdates = automaticallyChecksForUpdates
+        self.quotaNotification = quotaNotification
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case refreshIntervalSeconds, startOnBoot, command, preferredProvider, menuBarDisplay
+        case automaticallyChecksForUpdates, quotaNotification
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            refreshIntervalSeconds: try values.decodeIfPresent(Int.self, forKey: .refreshIntervalSeconds) ?? 60,
+            startOnBoot: try values.decodeIfPresent(Bool.self, forKey: .startOnBoot) ?? false,
+            command: try values.decodeIfPresent(String.self, forKey: .command) ?? "codex",
+            preferredProvider: try values.decodeIfPresent(PreferredProvider.self, forKey: .preferredProvider) ?? .appServer,
+            menuBarDisplay: try values.decodeIfPresent(MenuBarDisplay.self, forKey: .menuBarDisplay) ?? .fiveAndSeven,
+            automaticallyChecksForUpdates: try values.decodeIfPresent(Bool.self, forKey: .automaticallyChecksForUpdates) ?? true,
+            quotaNotification: try values.decodeIfPresent(QuotaNotificationConfig.self, forKey: .quotaNotification) ?? .init()
+        )
     }
 }

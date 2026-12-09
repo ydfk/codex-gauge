@@ -4,6 +4,7 @@ mod app;
 mod codex;
 mod config;
 mod model;
+mod notifications;
 mod presentation;
 mod storage;
 mod updater;

@@ -93,6 +93,16 @@ fn wire_panel_callbacks(bridge: &UiBridge, backend: &Backend) {
         }
     });
 
+    let weak = panel.as_weak();
+    let ui = bridge.clone();
+    let state = backend.clone();
+    panel.on_test_notification(move || {
+        if let Some(window) = weak.upgrade() {
+            save_settings(&window, &ui, &state);
+            super::notification_flow::test_notification(ui.clone(), state.clone());
+        }
+    });
+
     let ui = bridge.clone();
     let state = backend.clone();
     panel.on_check_update(move || start_update_check(ui.clone(), state.clone()));

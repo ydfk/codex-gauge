@@ -28,6 +28,14 @@ struct AppStorage {
         try write(snapshot, to: root.appendingPathComponent("snapshot.json"))
     }
 
+    func loadNotificationState() -> QuotaNotificationState {
+        read(QuotaNotificationState.self, from: root.appendingPathComponent("notifications.json")) ?? .init()
+    }
+
+    func saveNotificationState(_ state: QuotaNotificationState) throws {
+        try write(state, to: root.appendingPathComponent("notifications.json"))
+    }
+
     private func read<Value: Decodable>(_ type: Value.Type, from url: URL) -> Value? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
@@ -39,6 +47,7 @@ struct AppStorage {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(value)
         try data.write(to: url, options: .atomic)
+        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 }
 

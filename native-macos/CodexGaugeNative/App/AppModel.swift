@@ -14,6 +14,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var config: AppConfig
     @Published private(set) var isRefreshing = false
     @Published private(set) var message = ""
+    @Published private(set) var notificationMessage = ""
+    @Published private(set) var isTestingNotification = false
     @Published var page: PanelPage = .usage
 
     let updater = UpdaterService()
@@ -22,10 +24,15 @@ final class AppModel: ObservableObject {
     private let usageService = UsageService()
     private var refreshLoop: Task<Void, Never>?
     private var hasStarted = false
+    private var notificationState: QuotaNotificationState
 
     init() {
         config = storage.loadConfig()
         snapshot = storage.loadSnapshot()
+        notificationState = storage.loadNotificationState()
+        if !config.quotaNotification.enabled {
+            notificationState = .init()
+        }
     }
 
     deinit {
@@ -86,10 +93,54 @@ final class AppModel: ObservableObject {
         message = ""
         let refreshed = await usageService.refresh(config: config)
         snapshot = mergeFailure(refreshed, previous: snapshot)
-        isRefreshing = false
-
         if let snapshot {
             try? storage.saveSnapshot(snapshot)
+        }
+        await notifyRecovery(refreshed)
+        isRefreshing = false
+    }
+
+    func testNotification() async {
+        guard !isTestingNotification else { return }
+        isTestingNotification = true
+        notificationMessage = "正在发送测试通知…"
+        let settings = config.quotaNotification
+        do {
+            try await SynologyChatClient.send(
+                config: settings, text: "Codex Gauge：测试通知发送成功，5h 和 7d 额度恢复时会分别通知。"
+            )
+            if settings == config.quotaNotification { notificationMessage = "测试通知已发送" }
+        } catch {
+            if settings == config.quotaNotification { notificationMessage = error.localizedDescription }
+        }
+        isTestingNotification = false
+    }
+
+    private func notifyRecovery(_ refreshed: CodexUsageSnapshot) async {
+        let settings = config.quotaNotification
+        let recoveries = notificationState.observe(refreshed, config: settings)
+        do { try storage.saveNotificationState(notificationState) }
+        catch {
+            notificationMessage = "通知状态保存失败"
+            return
+        }
+        for recovery in recoveries {
+            guard settings == config.quotaNotification else { return }
+            do {
+                try await SynologyChatClient.send(config: settings, text: recovery.text)
+                guard settings == config.quotaNotification else { return }
+                notificationState.acknowledge(recovery.period)
+                do {
+                    try storage.saveNotificationState(notificationState)
+                    notificationMessage = "\(recovery.period.rawValue) 额度恢复通知已发送"
+                } catch {
+                    notificationMessage = "通知已发送，但状态保存失败，重启后可能重复提醒"
+                }
+            } catch {
+                if settings == config.quotaNotification {
+                    notificationMessage = "\(error.localizedDescription)；后续刷新将重试"
+                }
+            }
         }
     }
 
@@ -139,6 +190,15 @@ final class AppModel: ObservableObject {
 
     private func applyConfig(_ updated: AppConfig) {
         let refreshIntervalChanged = updated.refreshIntervalSeconds != config.refreshIntervalSeconds
+        if updated.quotaNotification != config.quotaNotification {
+            notificationState.reconfigure(from: config.quotaNotification, to: updated.quotaNotification)
+            notificationMessage = ""
+            do {
+                try storage.saveNotificationState(notificationState)
+            } catch {
+                notificationMessage = "通知状态保存失败"
+            }
+        }
         config = updated
         do {
             try storage.saveConfig(updated)
