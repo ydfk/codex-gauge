@@ -13,24 +13,25 @@ public struct QuotaNotificationConfig: Codable, Equatable, Sendable {
 public enum QuotaPeriod: String, Codable, Sendable {
     case fiveHour = "5h"
     case sevenDay = "7d"
-
-    var title: String {
-        switch self {
-        case .fiveHour: "⏱️ 5h"
-        case .sevenDay: "📅 7d"
-        }
-    }
 }
 
 public struct QuotaRecovery: Equatable, Sendable {
     public let period: QuotaPeriod
-    public let remaining: Double
 
-    public var text: String {
+    public static func message(for recoveries: [Self], snapshot: CodexUsageSnapshot) -> String {
+        let periods = recoveries.map { $0.period.rawValue }.joined(separator: " / ")
+        let fiveHour = snapshot.primaryWindowUnlimited
+            ? "无限额" : remainingText(snapshot.primaryWindow?.remainingPercent)
+        return """
+        ✅ Codex \(periods) 额度恢复
+        ⏱️ 5h · \(fiveHour)
+        📅 7d · \(remainingText(snapshot.secondaryWindow?.remainingPercent))
         """
-        ✅ Codex 额度恢复
-        \(period.title) · 剩余 \(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), remaining))%
-        """
+    }
+
+    private static func remainingText(_ remaining: Double?) -> String {
+        guard let remaining, remaining.isFinite, (0...100).contains(remaining) else { return "未知" }
+        return "剩余 \(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), remaining))%"
     }
 }
 
@@ -93,5 +94,5 @@ private func observeWindow(
         armed = true
         return nil
     }
-    return armed ? QuotaRecovery(period: period, remaining: remaining) : nil
+    return armed ? QuotaRecovery(period: period) : nil
 }

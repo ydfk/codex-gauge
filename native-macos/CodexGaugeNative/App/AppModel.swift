@@ -124,22 +124,24 @@ final class AppModel: ObservableObject {
             notificationMessage = "通知状态保存失败"
             return
         }
-        for recovery in recoveries {
+        guard !recoveries.isEmpty, settings == config.quotaNotification else { return }
+        do {
+            try await SynologyChatClient.send(
+                config: settings, text: QuotaRecovery.message(for: recoveries, snapshot: refreshed)
+            )
             guard settings == config.quotaNotification else { return }
-            do {
-                try await SynologyChatClient.send(config: settings, text: recovery.text)
-                guard settings == config.quotaNotification else { return }
+            for recovery in recoveries {
                 notificationState.acknowledge(recovery.period)
-                do {
-                    try storage.saveNotificationState(notificationState)
-                    notificationMessage = "\(recovery.period.rawValue) 额度恢复通知已发送"
-                } catch {
-                    notificationMessage = "通知已发送，但状态保存失败，重启后可能重复提醒"
-                }
+            }
+            do {
+                try storage.saveNotificationState(notificationState)
+                notificationMessage = "额度恢复通知已发送"
             } catch {
-                if settings == config.quotaNotification {
-                    notificationMessage = "\(error.localizedDescription)；后续刷新将重试"
-                }
+                notificationMessage = "通知已发送，但状态保存失败，重启后可能重复提醒"
+            }
+        } catch {
+            if settings == config.quotaNotification {
+                notificationMessage = "\(error.localizedDescription)；后续刷新将重试"
             }
         }
     }

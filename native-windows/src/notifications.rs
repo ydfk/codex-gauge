@@ -41,27 +41,41 @@ impl QuotaPeriod {
             Self::SevenDay => "7d",
         }
     }
-
-    fn title(self) -> &'static str {
-        match self {
-            Self::FiveHour => "⏱️ 5h",
-            Self::SevenDay => "📅 7d",
-        }
-    }
 }
 
 pub struct Recovery {
     pub period: QuotaPeriod,
-    pub remaining: f64,
 }
 
-impl Recovery {
-    pub fn text(&self) -> String {
-        format!(
-            "✅ Codex 额度恢复\n{} · 剩余 {:.1}%",
-            self.period.title(),
-            self.remaining
+pub fn recovery_message(recoveries: &[Recovery], snapshot: &CodexUsageSnapshot) -> String {
+    let periods = recoveries
+        .iter()
+        .map(|r| r.period.label())
+        .collect::<Vec<_>>()
+        .join(" / ");
+    let five = if snapshot.primary_window_unlimited {
+        "无限额".to_string()
+    } else {
+        remaining_text(
+            snapshot
+                .primary_window
+                .as_ref()
+                .and_then(|w| w.remaining_percent),
         )
+    };
+    let seven = remaining_text(
+        snapshot
+            .secondary_window
+            .as_ref()
+            .and_then(|w| w.remaining_percent),
+    );
+    format!("✅ Codex {periods} 额度恢复\n⏱️ 5h · {five}\n📅 7d · {seven}")
+}
+
+fn remaining_text(remaining: Option<f64>) -> String {
+    match remaining.filter(|v| v.is_finite() && (0.0..=100.0).contains(v)) {
+        Some(value) => format!("剩余 {value:.1}%"),
+        None => "未知".to_string(),
     }
 }
 
@@ -149,7 +163,7 @@ fn observe_window(
         *armed = true;
         return None;
     }
-    armed.then_some(Recovery { period, remaining })
+    armed.then_some(Recovery { period })
 }
 
 fn destination(config: &NotificationConfig) -> Result<(reqwest::Url, i64), &'static str> {
@@ -240,8 +254,9 @@ mod tests {
         let events = state.observe(&snapshot(Some(90.0), Some(1.0)), &config);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].period, QuotaPeriod::FiveHour);
-        assert!(events[0].text().contains("⏱️ 5h"));
-        assert!(events[0].text().contains("剩余 90.0%"));
+        let message = recovery_message(&events, &snapshot(Some(90.0), Some(1.0)));
+        assert!(message.contains("⏱️ 5h · 剩余 90.0%"));
+        assert!(message.contains("📅 7d · 剩余 1.0%"));
         state.acknowledge(QuotaPeriod::FiveHour);
         assert!(state
             .observe(&snapshot(Some(90.0), Some(1.0)), &config)
@@ -249,7 +264,8 @@ mod tests {
         let events = state.observe(&snapshot(Some(90.0), Some(80.0)), &config);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].period, QuotaPeriod::SevenDay);
-        assert!(events[0].text().contains("📅 7d"));
+        assert!(recovery_message(&events, &snapshot(Some(90.0), Some(80.0)))
+            .contains("📅 7d · 剩余 80.0%"));
         state.acknowledge(QuotaPeriod::SevenDay);
         assert!(state
             .observe(&snapshot(Some(90.0), Some(80.0)), &config)
@@ -315,6 +331,47 @@ mod tests {
         let events = state.observe(&snapshot(Some(100.0), Some(11.0)), &config);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].period, QuotaPeriod::SevenDay);
+    }
+
+    #[test]
+    fn weekly_recovery_displays_unlimited_five_hour() {
+        let config = enabled();
+        let mut state = NotificationState::default();
+        state.observe(&snapshot(Some(2.0), Some(1.0)), &config);
+        let mut current = snapshot(None, Some(90.0));
+        current.primary_window_unlimited = true;
+        let events = state.observe(&current, &config);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].period, QuotaPeriod::SevenDay);
+        assert!(!state.five_hour_armed);
+        assert_eq!(
+            recovery_message(&events, &current),
+            "✅ Codex 7d 额度恢复\n⏱️ 5h · 无限额\n📅 7d · 剩余 90.0%"
+        );
+    }
+
+    #[test]
+    fn combined_recovery_and_unknown_values() {
+        let config = enabled();
+        let mut state = NotificationState::default();
+        state.observe(&snapshot(Some(1.0), Some(1.0)), &config);
+        let current = snapshot(Some(80.0), Some(90.0));
+        let events = state.observe(&current, &config);
+        assert_eq!(events.len(), 2);
+        assert!(recovery_message(&events, &current).contains("Codex 5h / 7d 额度恢复"));
+        for value in [None, Some(f64::NAN), Some(-1.0), Some(101.0)] {
+            assert!(
+                recovery_message(&events, &snapshot(Some(80.0), value)).contains("📅 7d · 未知")
+            );
+            assert!(
+                recovery_message(&events, &snapshot(value, Some(90.0))).contains("⏱️ 5h · 未知")
+            );
+        }
+        assert_eq!(state.observe(&current, &config).len(), 2);
+        for event in events {
+            state.acknowledge(event.period);
+        }
+        assert!(state.observe(&current, &config).is_empty());
     }
 
     #[test]

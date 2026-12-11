@@ -42,13 +42,15 @@ func independentNotificationWindows() {
     #expect(state.observe(notificationSnapshot(five: 3, seven: 2), config: config).isEmpty)
     let five = state.observe(notificationSnapshot(five: 90, seven: 2), config: config)
     #expect(five.map(\.period) == [.fiveHour])
-    #expect(five.first?.text.contains("⏱️ 5h") == true)
-    #expect(five.first?.text.contains("剩余 90.0%") == true)
+    let fiveMessage = QuotaRecovery.message(for: five, snapshot: notificationSnapshot(five: 90, seven: 2))
+    #expect(fiveMessage.contains("⏱️ 5h · 剩余 90.0%"))
+    #expect(fiveMessage.contains("📅 7d · 剩余 2.0%"))
     state.acknowledge(.fiveHour)
     #expect(state.observe(notificationSnapshot(five: 90, seven: 2), config: config).isEmpty)
     let seven = state.observe(notificationSnapshot(five: 90, seven: 80), config: config)
     #expect(seven.map(\.period) == [.sevenDay])
-    #expect(seven.first?.text.contains("📅 7d") == true)
+    let sevenMessage = QuotaRecovery.message(for: seven, snapshot: notificationSnapshot(five: 90, seven: 80))
+    #expect(sevenMessage.contains("📅 7d · 剩余 80.0%"))
     state.acknowledge(.sevenDay)
     #expect(state.observe(notificationSnapshot(five: 90, seven: 80), config: config).isEmpty)
 }
@@ -95,6 +97,43 @@ func customNotificationThresholds() {
     #expect(!state.fiveHourArmed)
     #expect(state.sevenDayArmed)
     #expect(state.observe(notificationSnapshot(five: 100, seven: 11), config: config).map(\.period) == [.sevenDay])
+}
+
+@Test("周额度恢复时，5h 无限额不显示为 0% 或 100%")
+func recoveryMessageWithUnlimitedFiveHour() {
+    let config = enabledNotifications()
+    var state = QuotaNotificationState()
+    _ = state.observe(notificationSnapshot(five: 2, seven: 1), config: config)
+    let current = notificationSnapshot(five: nil, seven: 90, unlimited: true)
+    let recoveries = state.observe(current, config: config)
+    #expect(recoveries.map(\.period) == [.sevenDay])
+    #expect(!state.fiveHourArmed)
+    #expect(QuotaRecovery.message(for: recoveries, snapshot: current) == """
+    ✅ Codex 7d 额度恢复
+    ⏱️ 5h · 无限额
+    📅 7d · 剩余 90.0%
+    """)
+}
+
+@Test("同时恢复合并展示，未知额度不伪装为无限额或零")
+func recoveryMessageWithBothWindowsAndUnknownValues() {
+    let config = enabledNotifications()
+    var state = QuotaNotificationState()
+    _ = state.observe(notificationSnapshot(five: 1, seven: 1), config: config)
+    let current = notificationSnapshot(five: 80, seven: 90)
+    let recoveries = state.observe(current, config: config)
+    #expect(recoveries.map(\.period) == [.fiveHour, .sevenDay])
+    #expect(QuotaRecovery.message(for: recoveries, snapshot: current).contains("Codex 5h / 7d 额度恢复"))
+    let unknownValues: [Double?] = [nil, .nan, -1, 101]
+    for value in unknownValues {
+        let unknownSeven = notificationSnapshot(five: 80, seven: value)
+        #expect(QuotaRecovery.message(for: recoveries, snapshot: unknownSeven).contains("📅 7d · 未知"))
+        let unknownFive = notificationSnapshot(five: value, seven: 90)
+        #expect(QuotaRecovery.message(for: recoveries, snapshot: unknownFive).contains("⏱️ 5h · 未知"))
+    }
+    #expect(state.observe(current, config: config).count == 2)
+    for recovery in recoveries { state.acknowledge(recovery.period) }
+    #expect(state.observe(current, config: config).isEmpty)
 }
 
 @Test("ChatBot 请求使用表单 payload、数字用户 ID 并保留 Token 编码")

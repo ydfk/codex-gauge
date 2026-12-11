@@ -22,30 +22,33 @@ pub(super) fn notify_recovery(snapshot: &CodexUsageSnapshot, bridge: &UiBridge, 
         }
         events
     };
-    for recovery in recoveries {
-        if lock(&backend.config).quota_notification != settings {
-            return;
-        }
-        let outcome = notifications::send(&settings, &recovery.text());
-        let config = lock(&backend.config);
-        if config.quota_notification != settings {
-            return;
-        }
-        let message = match outcome {
-            Ok(()) => {
-                let mut state = lock(&backend.state);
-                state.quota_notification.acknowledge(recovery.period);
-                if backend.storage.save_state_checked(&state).is_err() {
-                    "通知已发送，但状态保存失败，重启后可能重复提醒".to_string()
-                } else {
-                    format!("{} 额度恢复通知已发送", recovery.period.label())
-                }
-            }
-            Err(error) => format!("{error}；后续刷新将重试"),
-        };
-        let ui = bridge.clone();
-        let _ = slint::invoke_from_event_loop(move || ui.set_notification_message(&message));
+    if recoveries.is_empty() || lock(&backend.config).quota_notification != settings {
+        return;
     }
+    let outcome = notifications::send(
+        &settings,
+        &notifications::recovery_message(&recoveries, snapshot),
+    );
+    let config = lock(&backend.config);
+    if config.quota_notification != settings {
+        return;
+    }
+    let message = match outcome {
+        Ok(()) => {
+            let mut state = lock(&backend.state);
+            for recovery in recoveries {
+                state.quota_notification.acknowledge(recovery.period);
+            }
+            if backend.storage.save_state_checked(&state).is_err() {
+                "通知已发送，但状态保存失败，重启后可能重复提醒".to_string()
+            } else {
+                "额度恢复通知已发送".to_string()
+            }
+        }
+        Err(error) => format!("{error}；后续刷新将重试"),
+    };
+    let ui = bridge.clone();
+    let _ = slint::invoke_from_event_loop(move || ui.set_notification_message(&message));
 }
 
 pub(super) fn test_notification(bridge: UiBridge, backend: Backend) {
